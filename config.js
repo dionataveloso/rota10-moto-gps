@@ -24,5 +24,16 @@ window.ROTA10_CONFIG = {
     leste: "",
     oeste: "",
     centro: ""
+  },
+
+  /*
+   *  SEPARAÇÃO DE ROTAS
+   *  Quando a loja tem várias entregas, o sistema separa em mais de um
+   *  chamado se as entregas ficarem longe umas das outras.
+   */
+  rotas: {
+    agruparAutomatico: true,   // false = sempre um chamado só
+    maxEntregasPorMotoboy: 4,  // máximo de entregas num mesmo chamado
+    distanciaMaxKm: 2.5        // distância máxima (em linha reta) entre entregas do mesmo chamado
   }
 };

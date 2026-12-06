@@ -6,6 +6,9 @@
 
   var NOMES_REGIAO = { norte: "Norte", sul: "Sul", leste: "Leste", oeste: "Oeste", centro: "Centro" };
   var CONFIG = window.ROTA10_CONFIG || { grupos: {} };
+  var CFG_ROTAS = CONFIG.rotas || {};
+  var Rotas = window.Rota10Rotas;
+  var proximoId = 1;
 
   var $ = function (id) { return document.getElementById(id); };
 
@@ -145,6 +148,7 @@
     var bairro = card.querySelector(".ent-bairro");
     var obs = card.querySelector(".ent-obs");
     var aviso = card.querySelector(".aviso-colar");
+    card.dataset.id = String(proximoId++);
 
     if (dados) {
       end.value = dados.endereco || "";
@@ -163,6 +167,7 @@
         if (!txt) { toast("A área de transferência está vazia"); end.focus(); return; }
         end.value = txt;
         end.classList.remove("campo-erro");
+        atualizarLocal(card);
         salvarRascunho();
         toast("Endereço colado ✅");
       }).catch(falhaColar);
@@ -195,16 +200,22 @@
       });
     });
 
+    var timerLocal;
     [end, bairro, obs].forEach(function (el) {
       el.addEventListener("input", function () {
         el.classList.remove("campo-erro");
         salvarRascunho();
+        if (el !== obs) {
+          clearTimeout(timerLocal);
+          timerLocal = setTimeout(function () { atualizarLocal(card); }, 400);
+        }
       });
     });
     end.addEventListener("paste", function () { aviso.hidden = true; });
 
     lista.appendChild(frag);
     renumerar();
+    atualizarLocal(card);
     if (focar) {
       card.scrollIntoView({ behavior: "smooth", block: "start" });
     }
@@ -219,9 +230,39 @@
     });
   }
 
+  function titulo(txt) {
+    return String(txt || "").toLowerCase().replace(/(^|\s)\S/g, function (l) { return l.toUpperCase(); });
+  }
+
+  function localDoCard(card) {
+    if (!Rotas || !Rotas.pronto()) return undefined;
+    var end = card.querySelector(".ent-endereco").value;
+    var bairro = card.querySelector(".ent-bairro").value;
+    if (!end.trim() && !bairro.trim()) return undefined;
+    return Rotas.localizar(end, bairro);
+  }
+
+  function atualizarLocal(card) {
+    var p = card.querySelector(".ent-local");
+    var l = localDoCard(card);
+    p.className = "ent-local";
+    if (l === undefined) { p.textContent = ""; return; }
+    if (!l) {
+      p.textContent = "⚠️ Não localizado. Confira o bairro (essa entrega vai num chamado separado).";
+      p.classList.add("nao");
+    } else if (l.precisao === "rua") {
+      p.textContent = "📍 Localizado: " + titulo(l.rua) + " — " + l.bairro;
+      p.classList.add("ok-rua");
+    } else {
+      p.textContent = "📍 Localizado pelo bairro: " + l.bairro;
+      p.classList.add("ok-bairro");
+    }
+  }
+
   function coletarEntregas() {
     return Array.prototype.map.call(lista.querySelectorAll(".entrega"), function (c) {
       return {
+        id: c.dataset.id,
         endereco: c.querySelector(".ent-endereco").value,
         bairro: c.querySelector(".ent-bairro").value,
         obs: c.querySelector(".ent-obs").value
@@ -229,7 +270,11 @@
     });
   }
 
-  function salvarRascunho() { gravar(CHAVE_RASCUNHO, coletarEntregas()); }
+  function salvarRascunho() {
+    gravar(CHAVE_RASCUNHO, coletarEntregas().map(function (e) {
+      return { endereco: e.endereco, bairro: e.bairro, obs: e.obs };
+    }));
+  }
 
   function restaurarRascunho() {
     var r = ler(CHAVE_RASCUNHO);
@@ -253,9 +298,9 @@
   // ---------------------------------------------------------------
   // Mensagem
   // ---------------------------------------------------------------
-  function montarMensagem(loja, entregas) {
+  function montarMensagem(loja, entregas, num, total) {
     var linhas = [
-      "🛵 *CHAMADA DE MOTOBOY*",
+      "🛵 *CHAMADA DE MOTOBOY*" + (total > 1 ? " (" + num + " de " + total + ")" : ""),
       "",
       "*Loja:* " + loja.nome,
       "*Retirada:* " + enderecoLoja(loja),
@@ -312,11 +357,25 @@
   // ---------------------------------------------------------------
   // Chamar motoboy
   // ---------------------------------------------------------------
-  var mensagemAtual = "";
+  var envio = null; // { loja, entregas: {id: entrega}, chamados: [{ ids, enviado }] }
 
   function linkDoGrupo(regiao) {
     var url = (CONFIG.grupos && CONFIG.grupos[regiao] || "").trim();
     return /^https:\/\/chat\.whatsapp\.com\/\S+/i.test(url) ? url : "";
+  }
+
+  function separarChamados(loja, entregas) {
+    var max = CFG_ROTAS.maxEntregasPorMotoboy || 4;
+    var todos = entregas.map(function (e) { return e.id; });
+    if (CFG_ROTAS.agruparAutomatico === false || !Rotas || !Rotas.pronto() || entregas.length < 2) {
+      return [todos];
+    }
+    var origem = Rotas.localizar(loja.rua + ", " + loja.numero, loja.bairro);
+    return Rotas.agrupar(
+      entregas.map(function (e) { return { id: e.id, local: e.local }; }),
+      origem,
+      { maxEntregas: max, distanciaMaxKm: CFG_ROTAS.distanciaMaxKm || 2.5 }
+    );
   }
 
   $("btn-chamar").addEventListener("click", function () {
@@ -340,50 +399,25 @@
       return;
     }
 
-    mensagemAtual = montarMensagem(loja, coletarEntregas());
-    var grupo = linkDoGrupo(loja.regiao);
-    var url = grupo || "https://wa.me/?text=" + encodeURIComponent(mensagemAtual);
-    var nomeRegiao = NOMES_REGIAO[loja.regiao];
-
-    // Abre o modal (com link de reserva, caso o navegador bloqueie a nova aba)
-    $("modal-preview").textContent = mensagemAtual;
-    $("modal-abrir").href = url;
-    if (grupo) {
-      $("modal-titulo").textContent = "✅ Mensagem copiada!";
-      $("modal-instrucao").innerHTML = "";
-      $("modal-instrucao").append(
-        "Abrimos o grupo da ",
-        negrito("Região " + nomeRegiao),
-        ". Segure o dedo na caixa de mensagem, toque em ",
-        negrito("Colar"),
-        " e envie."
-      );
-      $("modal-abrir").textContent = "Abrir grupo da Região " + nomeRegiao;
-    } else {
-      $("modal-titulo").textContent = "✅ Mensagem pronta!";
-      $("modal-instrucao").innerHTML = "";
-      $("modal-instrucao").append(
-        "O WhatsApp vai abrir com a mensagem já escrita. ",
-        negrito("Escolha o grupo de motoboys"),
-        " e envie. (A mensagem também foi copiada.)"
-      );
-      $("modal-abrir").textContent = "Abrir WhatsApp";
-    }
-    $("modal-envio").hidden = false;
-
-    var copia = copiar(mensagemAtual);
-    var aba = window.open(url, "_blank");
-    if (aba) { try { aba.opener = null; } catch (e) {} }
-
-    copia.then(function (ok) {
-      if (!ok) {
-        $("modal-titulo").textContent = grupo ? "⚠️ Toque em \"Copiar de novo\"" : "✅ Mensagem pronta!";
-      }
+    var entregas = coletarEntregas();
+    var mapa = {};
+    entregas.forEach(function (e, i) {
+      e.local = localDoCard(cards[i]) || null;
+      mapa[e.id] = e;
     });
-    if (!aba) {
-      // Navegador bloqueou a nova aba: o botão verde do modal resolve.
-      toast("Toque no botão verde para abrir o WhatsApp");
-    }
+
+    envio = {
+      loja: loja,
+      entregas: mapa,
+      chamados: separarChamados(loja, entregas).map(function (ids) { return { ids: ids, enviado: false }; })
+    };
+
+    renderChamados();
+    $("modal-envio").hidden = false;
+    $("modal-envio").querySelector(".modal-caixa").scrollTop = 0;
+
+    // Um chamado só: já copia e abre o WhatsApp, como antes.
+    if (envio.chamados.length === 1) enviarChamado(0);
   });
 
   function negrito(txt) {
@@ -392,15 +426,149 @@
     return b;
   }
 
-  $("modal-copiar").addEventListener("click", function () {
-    copiar(mensagemAtual).then(function (ok) {
-      toast(ok ? "Mensagem copiada ✅" : "Não foi possível copiar. Selecione o texto acima.");
-      if (ok && $("modal-titulo").textContent.indexOf("⚠️") === 0) $("modal-titulo").textContent = "✅ Mensagem copiada!";
+  function el(tag, classe, texto) {
+    var e = document.createElement(tag);
+    if (classe) e.className = classe;
+    if (texto != null) e.textContent = texto;
+    return e;
+  }
+
+  function mensagemDo(i) {
+    var ch = envio.chamados[i];
+    return montarMensagem(
+      envio.loja,
+      ch.ids.map(function (id) { return envio.entregas[id]; }),
+      i + 1,
+      envio.chamados.length
+    );
+  }
+
+  function renderChamados() {
+    var total = envio.chamados.length;
+    var grupo = linkDoGrupo(envio.loja.regiao);
+    var nomeRegiao = NOMES_REGIAO[envio.loja.regiao];
+    var resumo = $("modal-resumo");
+    resumo.innerHTML = "";
+
+    $("modal-titulo").textContent = total > 1 ? "🛵 " + total + " chamados" : "🛵 Chamado pronto";
+    if (total > 1) {
+      resumo.append(
+        "As entregas ficam longe umas das outras, então separamos em ",
+        negrito(total + " chamados"),
+        " (um motoboy para cada). Envie um de cada vez. Se quiser, mova uma entrega de chamado. "
+      );
+    }
+    if (grupo) {
+      resumo.append(
+        "Ao tocar em Enviar, a mensagem é copiada e abre o grupo da ",
+        negrito("Região " + nomeRegiao),
+        ". Lá, segure o dedo na caixa de mensagem, toque em ",
+        negrito("Colar"),
+        " e envie."
+      );
+    } else {
+      resumo.append(
+        "Ao tocar em Enviar, o WhatsApp abre com a mensagem pronta. ",
+        negrito("Escolha o grupo de motoboys"),
+        " e envie."
+      );
+    }
+
+    var cont = $("lista-chamados");
+    cont.innerHTML = "";
+    envio.chamados.forEach(function (ch, i) {
+      var box = el("div", "chamado" + (ch.enviado ? " enviado" : ""));
+      var topo = el("div", "chamado-topo");
+      topo.appendChild(el("h3", null, (ch.enviado ? "✅ " : "") + "Chamado " + (i + 1) + (total > 1 ? " de " + total : "")));
+      topo.appendChild(el("span", "chamado-qtd", ch.ids.length + (ch.ids.length === 1 ? " entrega" : " entregas")));
+      box.appendChild(topo);
+
+      var ol = el("ol");
+      ch.ids.forEach(function (id) {
+        var e = envio.entregas[id];
+        var li = el("li");
+        li.appendChild(el("span", "chamado-end", limpa(e.endereco) + (limpa(e.bairro) ? " - " + limpa(e.bairro) : "")));
+        if (limpa(e.obs)) li.appendChild(el("span", "chamado-info", "Obs.: " + limpa(e.obs)));
+        if (Rotas && Rotas.pronto()) {
+          li.appendChild(e.local
+            ? el("span", "chamado-info", "📍 " + e.local.bairro)
+            : el("span", "chamado-info nao", "⚠️ Não localizado no mapa"));
+        }
+        if (total > 1 || ch.ids.length > 1) li.appendChild(seletorMover(id, i));
+        ol.appendChild(li);
+      });
+      box.appendChild(ol);
+
+      var det = el("details");
+      det.appendChild(el("summary", null, "Ver mensagem"));
+      det.appendChild(el("pre", "preview", mensagemDo(i)));
+      box.appendChild(det);
+
+      var btn = el("button", "btn btn-whatsapp",
+        ch.enviado ? "📋 Copiar e abrir de novo" : "🛵 Enviar chamado " + (total > 1 ? (i + 1) : ""));
+      btn.type = "button";
+      btn.addEventListener("click", function () { enviarChamado(i); });
+      box.appendChild(btn);
+
+      cont.appendChild(box);
     });
-  });
+  }
+
+  function seletorMover(id, atual) {
+    var lab = el("label", "mover", "Mover para: ");
+    var sel = el("select");
+    envio.chamados.forEach(function (_, k) {
+      var o = el("option", null, "Chamado " + (k + 1));
+      o.value = String(k);
+      if (k === atual) o.selected = true;
+      sel.appendChild(o);
+    });
+    var novo = el("option", null, "Novo chamado");
+    novo.value = "novo";
+    sel.appendChild(novo);
+    sel.addEventListener("change", function () {
+      var origem = envio.chamados[atual];
+      origem.ids = origem.ids.filter(function (x) { return x !== id; });
+      origem.enviado = false;
+      if (sel.value === "novo") {
+        envio.chamados.push({ ids: [id], enviado: false });
+      } else {
+        var destino = envio.chamados[+sel.value];
+        destino.ids.push(id);
+        destino.enviado = false;
+      }
+      envio.chamados = envio.chamados.filter(function (c) { return c.ids.length; });
+      renderChamados();
+      toast("Entrega movida");
+    });
+    lab.appendChild(sel);
+    return lab;
+  }
+
+  function enviarChamado(i) {
+    var msg = mensagemDo(i);
+    var grupo = linkDoGrupo(envio.loja.regiao);
+    var url = grupo || "https://wa.me/?text=" + encodeURIComponent(msg);
+
+    var copia = copiar(msg);
+    var aba = window.open(url, "_blank");
+    if (aba) { try { aba.opener = null; } catch (e) {} }
+
+    envio.chamados[i].enviado = true;
+    renderChamados();
+
+    copia.then(function (ok) {
+      if (grupo && !ok) toast("Não consegui copiar. Abra \"Ver mensagem\" e copie o texto.");
+      else toast(envio.chamados.length > 1 ? "Chamado " + (i + 1) + " copiado ✅" : "Mensagem copiada ✅");
+    });
+    if (!aba) window.location.href = url; // navegador bloqueou a nova aba
+  }
 
   $("modal-enviado").addEventListener("click", function () {
+    var faltam = envio ? envio.chamados.filter(function (c) { return !c.enviado; }).length : 0;
+    if (faltam && !confirm("Ainda falta" + (faltam > 1 ? "m " + faltam + " chamados" : " 1 chamado") + " sem enviar. Limpar mesmo assim?")) return;
     $("modal-envio").hidden = true;
+    envio = null;
     limparEntregas();
     window.scrollTo(0, 0);
     toast("Pronto! Entregas limpas para o próximo chamado 🛵");
@@ -412,8 +580,35 @@
   });
 
   // ---------------------------------------------------------------
+  // Base de endereços (IBGE) — carrega em segundo plano
+  // ---------------------------------------------------------------
+  function carregarBase() {
+    if (!Rotas || !window.fetch) return;
+    fetch("dados/franca.json")
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (dados) {
+        Rotas.carregar(dados);
+        var dl = $("lista-bairros");
+        Rotas.listaBairros().forEach(function (nome) {
+          var o = document.createElement("option");
+          o.value = nome;
+          dl.appendChild(o);
+        });
+        lista.querySelectorAll(".entrega").forEach(atualizarLocal);
+      })
+      .catch(function () { /* sem base: tudo vai num chamado só */ });
+  }
+
+  if ("serviceWorker" in navigator && location.protocol === "https:") {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("sw.js").catch(function () {});
+    });
+  }
+
+  // ---------------------------------------------------------------
   // Início
   // ---------------------------------------------------------------
   if (lojaValida(ler(CHAVE_LOJA))) mostrarPedido();
   else mostrarCadastro(false);
+  carregarBase();
 })();

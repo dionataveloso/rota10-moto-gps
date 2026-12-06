@@ -7,6 +7,11 @@
   <meta name="description" content="Chame um motoboy em Franca/SP pelo WhatsApp em poucos toques.">
   <meta name="theme-color" content="#111827">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icones/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Rota 10">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -95,9 +100,13 @@
       <p id="pedido-erro" class="erro" role="alert" hidden></p>
 
       <button type="button" id="btn-chamar" class="btn btn-whatsapp">🛵 Chamar motoboy</button>
-      <p class="ajuda centro">A mensagem é copiada e o WhatsApp abre. É só colar e enviar.</p>
+      <p class="ajuda centro">A mensagem é copiada e o WhatsApp abre. É só colar e enviar.<br>Com várias entregas, o sistema separa as rotas que ficam longe.</p>
     </section>
   </main>
+
+  <footer class="rodape">Base de endereços: IBGE — CNEFE, Censo 2022</footer>
+
+  <datalist id="lista-bairros"></datalist>
 
   <!-- Modelo de cada entrega -->
   <template id="modelo-entrega">
@@ -114,8 +123,9 @@
       </label>
       <label class="campo">
         <span>Bairro</span>
-        <input class="ent-bairro" type="text" placeholder="Ex.: Jardim Paulista">
+        <input class="ent-bairro" type="text" list="lista-bairros" autocomplete="off" placeholder="Comece a digitar o bairro">
       </label>
+      <p class="ent-local" aria-live="polite"></p>
       <label class="campo">
         <span>Observação</span>
         <input class="ent-obs" type="text" placeholder="Ex.: pago, levar maquininha, troco p/ 50">
@@ -129,24 +139,23 @@
     </div>
   </template>
 
-  <!-- Janela depois de chamar -->
+  <!-- Janela de envio -->
   <div id="modal-envio" class="modal" hidden>
     <div class="modal-caixa" role="dialog" aria-modal="true" aria-labelledby="modal-titulo">
-      <h2 id="modal-titulo">✅ Mensagem copiada!</h2>
-      <p id="modal-instrucao" class="modal-instrucao"></p>
-      <pre id="modal-preview" class="preview"></pre>
-      <a id="modal-abrir" class="btn btn-whatsapp" target="_blank" rel="noopener">Abrir WhatsApp</a>
-      <button type="button" id="modal-copiar" class="btn btn-secundario">📋 Copiar de novo</button>
+      <h2 id="modal-titulo">Enviar chamado</h2>
+      <p id="modal-resumo" class="modal-instrucao"></p>
+      <div id="lista-chamados"></div>
       <hr>
-      <p class="modal-pergunta">Já enviou o chamado no grupo?</p>
+      <p class="modal-pergunta">Já enviou tudo no grupo?</p>
       <button type="button" id="modal-enviado" class="btn btn-principal">Sim, enviei. Limpar entregas</button>
-      <button type="button" id="modal-voltar" class="btn btn-secundario">Ainda não, voltar</button>
+      <button type="button" id="modal-voltar" class="btn btn-secundario">Voltar e editar</button>
     </div>
   </div>
 
   <div id="toast" class="toast" role="status" hidden></div>
 
   <script src="config.js"></script>
+  <script src="rotas.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

@@ -217,7 +217,7 @@ input:focus, textarea:focus { outline: none; border-color: var(--escuro); box-sh
 
 /* ---------- Toast ---------- */
 .toast {
-  position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom));
+  position: fixed; left: 50%; top: calc(16px + env(safe-area-inset-top));
   transform: translateX(-50%);
   background: var(--escuro); color: #fff;
   padding: 14px 20px; border-radius: 12px;
@@ -225,3 +225,34 @@ input:focus, textarea:focus { outline: none; border-color: var(--escuro); box-sh
   z-index: 60; max-width: 90vw; text-align: center;
   box-shadow: 0 8px 24px rgba(0, 0, 0, .25);
 }
+
+/* ---------- Localização da entrega ---------- */
+.ent-local { font-size: 15px; margin: -6px 0 12px; min-height: 1em; color: var(--texto-suave); }
+.ent-local.ok-rua { color: var(--verde-escuro); font-weight: 600; }
+.ent-local.ok-bairro { color: #92400e; font-weight: 600; }
+.ent-local.nao { color: var(--vermelho); font-weight: 600; }
+
+/* ---------- Chamados no modal ---------- */
+.chamado {
+  border: 2px solid var(--borda);
+  border-radius: var(--raio);
+  padding: 14px;
+  margin-bottom: 14px;
+}
+.chamado.enviado { border-color: var(--verde); background: #f0fdf4; }
+.chamado-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.chamado-topo h3 { font-size: 20px; }
+.chamado-qtd { font-size: 15px; color: var(--texto-suave); font-weight: 700; white-space: nowrap; }
+.chamado ol { margin: 10px 0 0; padding-left: 22px; }
+.chamado li { margin-bottom: 10px; }
+.chamado-end { font-weight: 600; }
+.chamado-info { display: block; font-size: 14px; color: var(--texto-suave); }
+.chamado-info.nao { color: var(--vermelho); font-weight: 600; }
+.mover { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--texto-suave); margin-top: 4px; }
+.mover select { font: inherit; font-size: 15px; padding: 6px 8px; border-radius: 8px; border: 2px solid var(--borda); background: #fff; }
+.chamado details { margin-top: 6px; font-size: 15px; }
+.chamado summary { cursor: pointer; font-weight: 700; color: var(--texto-suave); padding: 6px 0; }
+.chamado .btn-whatsapp { margin-top: 12px; font-size: 20px; min-height: 60px; }
+.chamado.enviado .btn-whatsapp { background: #fff; color: var(--verde-escuro); border: 2px solid var(--verde); box-shadow: none; }
+
+.rodape { text-align: center; font-size: 13px; color: var(--texto-suave); padding: 0 16px 24px; }
