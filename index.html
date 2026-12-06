@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Rota 10 Moto GPS — Chamar Motoboy</title>
+  <meta name="description" content="Chame um motoboy em Franca/SP pelo WhatsApp em poucos toques.">
+  <meta name="theme-color" content="#111827">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topo">
+    <div class="marca">
+      <span class="marca-icone" aria-hidden="true">🛵</span>
+      <div>
+        <h1>Rota 10 Moto GPS</h1>
+        <p>Chamar Motoboy · Franca/SP</p>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ============ CADASTRO ============ -->
+    <section id="tela-cadastro" class="tela" hidden>
+      <h2 id="titulo-cadastro">Cadastro da loja</h2>
+      <p class="ajuda">Faça só uma vez. Fica salvo neste aparelho.</p>
+
+      <form id="form-cadastro" novalidate>
+        <label class="campo">
+          <span>Nome da loja *</span>
+          <input id="cad-nome" type="text" autocomplete="organization" placeholder="Ex.: Pizzaria do João" required>
+        </label>
+
+        <fieldset class="grupo-campos">
+          <legend>Endereço de retirada *</legend>
+          <label class="campo">
+            <span>Rua / Avenida *</span>
+            <input id="cad-rua" type="text" autocomplete="address-line1" placeholder="Ex.: Av. Champagnat" required>
+          </label>
+          <div class="linha">
+            <label class="campo campo-curto">
+              <span>Número *</span>
+              <input id="cad-numero" type="text" inputmode="numeric" placeholder="1234" required>
+            </label>
+            <label class="campo">
+              <span>Bairro *</span>
+              <input id="cad-bairro" type="text" placeholder="Ex.: Centro" required>
+            </label>
+          </div>
+          <label class="campo">
+            <span>Complemento / referência (opcional)</span>
+            <input id="cad-complemento" type="text" placeholder="Ex.: ao lado da farmácia">
+          </label>
+        </fieldset>
+
+        <fieldset class="grupo-campos">
+          <legend>Região da loja *</legend>
+          <div class="regioes" id="cad-regioes">
+            <label class="regiao"><input type="radio" name="regiao" value="norte"><span>Norte</span></label>
+            <label class="regiao"><input type="radio" name="regiao" value="sul"><span>Sul</span></label>
+            <label class="regiao"><input type="radio" name="regiao" value="leste"><span>Leste</span></label>
+            <label class="regiao"><input type="radio" name="regiao" value="oeste"><span>Oeste</span></label>
+            <label class="regiao"><input type="radio" name="regiao" value="centro"><span>Centro</span></label>
+          </div>
+        </fieldset>
+
+        <p id="cad-erro" class="erro" role="alert" hidden></p>
+
+        <button type="submit" class="btn btn-principal">Salvar cadastro</button>
+        <button type="button" id="btn-cancelar-cadastro" class="btn btn-secundario" hidden>Cancelar</button>
+      </form>
+    </section>
+
+    <!-- ============ PEDIDO ============ -->
+    <section id="tela-pedido" class="tela" hidden>
+      <div class="cartao-loja">
+        <div class="cartao-loja-topo">
+          <div>
+            <p class="rotulo">Loja</p>
+            <p id="loja-nome" class="loja-nome"></p>
+          </div>
+          <span id="loja-regiao" class="selo-regiao"></span>
+        </div>
+        <p class="rotulo">Retirada</p>
+        <p id="loja-endereco" class="loja-endereco"></p>
+        <button type="button" id="btn-editar-cadastro" class="btn-link">✏️ Editar cadastro</button>
+      </div>
+
+      <h2>Entregas</h2>
+      <div id="lista-entregas"></div>
+
+      <button type="button" id="btn-adicionar" class="btn btn-secundario">+ Adicionar entrega</button>
+
+      <p id="pedido-erro" class="erro" role="alert" hidden></p>
+
+      <button type="button" id="btn-chamar" class="btn btn-whatsapp">🛵 Chamar motoboy</button>
+      <p class="ajuda centro">A mensagem é copiada e o WhatsApp abre. É só colar e enviar.</p>
+    </section>
+  </main>
+
+  <!-- Modelo de cada entrega -->
+  <template id="modelo-entrega">
+    <div class="entrega">
+      <div class="entrega-topo">
+        <h3 class="entrega-titulo">Entrega 1</h3>
+        <button type="button" class="btn-remover" aria-label="Remover entrega">🗑 Remover</button>
+      </div>
+      <button type="button" class="btn btn-colar">📋 Colar endereço do cliente</button>
+      <p class="aviso-colar" hidden>Não deu para colar sozinho. <strong>Segure o dedo no campo abaixo</strong> e toque em <strong>Colar</strong>.</p>
+      <label class="campo">
+        <span>Endereço de entrega *</span>
+        <textarea class="ent-endereco" rows="3" placeholder="Rua, número, complemento"></textarea>
+      </label>
+      <label class="campo">
+        <span>Bairro</span>
+        <input class="ent-bairro" type="text" placeholder="Ex.: Jardim Paulista">
+      </label>
+      <label class="campo">
+        <span>Observação</span>
+        <input class="ent-obs" type="text" placeholder="Ex.: pago, levar maquininha, troco p/ 50">
+      </label>
+      <div class="atalhos-obs">
+        <button type="button" class="chip" data-obs="Pago">Pago</button>
+        <button type="button" class="chip" data-obs="Levar maquininha">Levar maquininha</button>
+        <button type="button" class="chip" data-obs="Troco p/ R$ ">Troco</button>
+        <button type="button" class="chip" data-obs="Volume grande">Volume grande</button>
+      </div>
+    </div>
+  </template>
+
+  <!-- Janela depois de chamar -->
+  <div id="modal-envio" class="modal" hidden>
+    <div class="modal-caixa" role="dialog" aria-modal="true" aria-labelledby="modal-titulo">
+      <h2 id="modal-titulo">✅ Mensagem copiada!</h2>
+      <p id="modal-instrucao" class="modal-instrucao"></p>
+      <pre id="modal-preview" class="preview"></pre>
+      <a id="modal-abrir" class="btn btn-whatsapp" target="_blank" rel="noopener">Abrir WhatsApp</a>
+      <button type="button" id="modal-copiar" class="btn btn-secundario">📋 Copiar de novo</button>
+      <hr>
+      <p class="modal-pergunta">Já enviou o chamado no grupo?</p>
+      <button type="button" id="modal-enviado" class="btn btn-principal">Sim, enviei. Limpar entregas</button>
+      <button type="button" id="modal-voltar" class="btn btn-secundario">Ainda não, voltar</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
