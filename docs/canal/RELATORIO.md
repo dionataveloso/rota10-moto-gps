@@ -1,31 +1,32 @@
-# Tarefa 001: Resultado
+# Tarefa 002: Resultado
 
-- Repositório clonado em `OpenBot/Shared/rota10-moto-gps`; branch de trabalho `openbot` criada a partir de `main`. A pasta `rota10-painel` não foi alterada.
-- Git: `2.56.0.windows.4`. Node.js: `v26.13.0`.
-- O teste de acesso remoto `git ls-remote --heads origin openbot` não encontrou uma branch remota `openbot`; a capacidade de push será confirmada pelo envio desta branch.
-- O projeto atual é um site estático que chama motoboys via WhatsApp. O cadastro da loja fica no aparelho (`localStorage`); não há servidor ou banco no fluxo atual.
-- Arquivos principais:
-  - `index.html`: estrutura da tela da loja.
-  - `style.css`: aparência responsiva, priorizando celular.
-  - `app.js`: cadastro local, entregas, composição e cópia da mensagem para o WhatsApp.
-  - `rotas.js`: localização e agrupamento/ordenação de entregas por proximidade.
-  - `dados/franca.json`: base local de endereços de Franca derivada do CNEFE/IBGE.
-  - `config.js`: links dos grupos por região e parâmetros de agrupamento.
-  - `sw.js`, `manifest.webmanifest`, `icones/`: instalação e recursos da PWA.
-  - `vercel.json`: configuração de hospedagem/roteamento na Vercel.
-  - `scripts/gerar_base.py`: geração da base de endereços a partir do arquivo do IBGE.
-- Nenhum recurso Supabase/login/aprovação foi implementado nesta tarefa.
+Implementada na branch `openbot`, sem alterar `index.html`, `app.js`, `rotas.js`, `config.js` ou a configuração de publicação.
+
+## Arquivos criados
+
+- `entrar.html`: cadastro de loja/motoboy e login por e-mail e senha.
+- `aguardando.html`: informa se o cadastro está em análise, aprovado ou recusado.
+- `painel.html`: exige a função de administrador e lista cadastros pendentes, aprovados e recusados; permite aprovar ou recusar.
+- `supabase-config.js`: URL e chave pública vazias, sem segredos.
+- `supabase-client.js`: carrega Supabase JS ESM, versão fixa `2.120.0`, somente quando a configuração está preenchida.
+- `supabase/migrations/001_perfis.sql`: cria perfis, administradores, lojas e motoboys; inclui o trigger de perfil, função de administrador e RLS. Foi adicionado `recusado` para registrar a ação pedida pelo botão Recusar.
+- `docs/guia-supabase.md`: passo a passo para criar o projeto em São Paulo, rodar o SQL, configurar o Auth e promover o dono manualmente.
+
+## O que foi testado
+
+- Páginas servidas localmente com URL/chave Supabase vazias: as três mostram “Sistema em configuração”, escondem o formulário quando aplicável e não registraram erros no navegador.
+- Teste responsivo em viewport móvel de 375 × 844: a página de entrada não teve rolagem horizontal. Captura anexada na conversa.
+- Fluxo atual da loja: cadastrei dados temporários, salvei, confirmei a tela de pedido, adicionei entrega e verifiquei o botão “Chamar motoboy”. Removi os dados temporários do armazenamento do navegador. Não cliquei no botão de chamar, pois ele abre o WhatsApp.
+- `node --check` passou em `supabase-client.js` e `supabase-config.js`; `git diff --check` passou.
+- Revisei o SQL manualmente. Ele ainda não foi executado num projeto Supabase real.
 
 ## Perguntas
 
 - Nenhuma para esta tarefa.
 
-## Proposta de plano: Etapa 1
+## Riscos ou pendências
 
-1. Preparar um projeto Supabase e guardar URL e chave pública (`anon`) na configuração do site, sem incluir segredos no repositório.
-2. Criar migração SQL para perfis, lojas e motoboys, com políticas RLS que limitem dados por usuário e bloqueiem recursos até aprovação.
-3. Implementar cadastro e login por e-mail, além das telas `/painel` para o administrador aprovar lojas e motoboys.
-4. Testar cadastro, login, bloqueio antes da aprovação e aprovação no painel em ambiente de teste, mantendo o fluxo atual da loja intacto.
-5. Orientar o dono, com passos de clique, na criação/configuração do Supabase e validação com uma loja e um motoboy.
-
-Esta é somente uma proposta. Nenhuma parte da Etapa 1 foi implementada; aguardar aprovação do dono antes de iniciá-la.
+- O dono precisa criar o projeto Supabase, executar a migração, configurar os endereços do Auth, inserir seu usuário em `admins` pelo SQL Editor e preencher a URL/chave pública em `supabase-config.js`.
+- O painel e o ciclo de autenticação com Supabase configurado dependem dessa configuração e não foram testados contra um banco real. A chave permanece vazia.
+- A tela principal da loja ainda não exige login, e a operação de motoboy ainda não foi integrada, conforme o escopo desta parte A.
+- A criação e o push da branch `openbot` serão confirmados pelo estado remoto após o envio deste relatório.

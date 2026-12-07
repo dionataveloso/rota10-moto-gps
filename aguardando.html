@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>Cadastro — Rota 10 Moto GPS</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .cartao { background: var(--cartao); border: 2px solid var(--borda); border-radius: var(--raio); padding: 20px; margin: 20px 0; }
+    .acoes { display: flex; flex-wrap: wrap; gap: 10px; }
+    .acoes .btn { flex: 1 1 190px; }
+    .mensagem { background: #fff7cc; border-radius: 12px; padding: 14px; }
+  </style>
+</head>
+<body>
+  <header class="topo"><div class="marca"><span class="marca-icone" aria-hidden="true">🛵</span><div><h1>Rota 10 Moto GPS</h1><p>Situação do cadastro</p></div></div></header>
+  <main>
+    <section class="cartao">
+      <h2 id="titulo">Verificando seu cadastro…</h2>
+      <p id="detalhe" class="mensagem" role="status" aria-live="polite">Aguarde um instante.</p>
+      <div class="acoes">
+        <button id="sair" class="btn btn-secundario" type="button" hidden>Sair</button>
+        <a id="voltar" class="btn btn-secundario" href="entrar.html" hidden>Ir para entrar</a>
+        <a id="loja" class="btn btn-principal" href="index.html" hidden>Abrir tela da loja</a>
+      </div>
+    </section>
+  </main>
+  <script type="module">
+    import { criarClienteSupabase, mostrarConfiguracao, obterPerfil } from "./supabase-client.js";
+
+    const status = document.querySelector("#detalhe");
+    const titulo = document.querySelector("#titulo");
+    const mostrar = (cabecalho, mensagem) => { titulo.textContent = cabecalho; status.textContent = mensagem; };
+    try {
+      const supabase = await criarClienteSupabase();
+      if (!supabase) {
+        mostrarConfiguracao(status);
+        titulo.textContent = "Sistema em configuração";
+      } else {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) {
+          mostrar("Entre na sua conta", "Você precisa entrar para consultar a situação do cadastro.");
+          document.querySelector("#voltar").hidden = false;
+        } else {
+          document.querySelector("#sair").hidden = false;
+          document.querySelector("#sair").addEventListener("click", async () => {
+            await supabase.auth.signOut();
+            location.href = "entrar.html";
+          });
+          const perfil = await obterPerfil(supabase, user.id);
+          if (!perfil) {
+            mostrar("Cadastro não encontrado", "Entre em contato com o dono do Rota 10 para conferir seu cadastro.");
+          } else if (perfil.recusado) {
+            mostrar("Cadastro recusado", "O dono do Rota 10 recusou este cadastro. Fale com ele se precisar de ajuda.");
+          } else if (perfil.aprovado) {
+            mostrar("Cadastro aprovado", "Sua conta foi aprovada. As telas de operação serão liberadas em uma próxima etapa.");
+            if (perfil.tipo === "loja") document.querySelector("#loja").hidden = false;
+          } else {
+            mostrar("Cadastro em análise", "O dono do Rota 10 precisa aprovar sua conta antes de liberar o acesso.");
+          }
+        }
+      }
+    } catch (error) {
+      mostrar("Não foi possível consultar o cadastro", error.message);
+    }
+  </script>
+</body>
+</html>

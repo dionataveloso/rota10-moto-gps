@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>Painel de aprovação — Rota 10</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .cabecalho-painel { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .cabecalho-painel .btn { width: auto; min-height: 48px; margin: 0; }
+    .mensagem { background: #fff7cc; border-radius: 12px; padding: 14px; margin: 12px 0; }
+    .mensagem.erro { background: #fee2e2; color: #7f1d1d; }
+    .cartao { background: var(--cartao); border: 2px solid var(--borda); border-radius: var(--raio); padding: 16px; margin: 12px 0; overflow-wrap: anywhere; }
+    .cartao p { margin: 6px 0; }
+    .acoes { display: flex; gap: 10px; flex-wrap: wrap; }
+    .acoes .btn { flex: 1 1 130px; }
+    .acoes .btn-remover { min-height: 52px; font: inherit; font-weight: 700; cursor: pointer; }
+    .vazio { color: var(--texto-suave); }
+    @media (max-width: 420px) { .cabecalho-painel { align-items: flex-start; flex-direction: column; } }
+  </style>
+</head>
+<body>
+  <header class="topo"><div class="marca"><span class="marca-icone" aria-hidden="true">🛵</span><div><h1>Rota 10 Moto GPS</h1><p>Painel do administrador</p></div></div></header>
+  <main>
+    <div class="cabecalho-painel"><h2>Aprovação de cadastros</h2><button id="sair" class="btn btn-secundario" type="button">Sair</button></div>
+    <p id="status" class="mensagem" role="status" aria-live="polite" hidden></p>
+    <div id="conteudo" hidden>
+      <section aria-labelledby="pendentes-titulo"><h2 id="pendentes-titulo">Aguardando aprovação</h2><div id="pendentes" aria-live="polite"></div></section>
+      <section aria-labelledby="aprovados-titulo"><h2 id="aprovados-titulo">Aprovados</h2><div id="aprovados"></div></section>
+      <section aria-labelledby="recusados-titulo"><h2 id="recusados-titulo">Recusados</h2><div id="recusados"></div></section>
+    </div>
+    <p><a href="entrar.html">Voltar para entrar</a></p>
+  </main>
+  <script type="module">
+    import { criarClienteSupabase, encerrarSessao, mostrarConfiguracao } from "./supabase-client.js";
+
+    const status = document.querySelector("#status");
+    const mostrar = (texto, erro = false) => {
+      status.textContent = texto;
+      status.className = erro ? "mensagem erro" : "mensagem";
+      status.hidden = false;
+    };
+    const dataPt = (valor) => {
+      const data = new Date(valor);
+      return Number.isNaN(data.getTime()) ? "Data não disponível" : new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(data);
+    };
+    function cartao(perfil, acao) {
+      const item = document.createElement("article");
+      item.className = "cartao";
+      const nome = document.createElement("h3");
+      nome.textContent = perfil.nome || "Sem nome";
+      const tipo = document.createElement("p");
+      tipo.textContent = perfil.tipo === "motoboy" ? "Motoboy" : "Loja";
+      const telefone = document.createElement("p");
+      telefone.textContent = `Telefone: ${perfil.telefone || "não informado"}`;
+      const criado = document.createElement("p");
+      criado.textContent = `Cadastro: ${dataPt(perfil.criado_em)}`;
+      item.append(nome, tipo, telefone, criado);
+      if (acao) {
+        const botoes = document.createElement("div");
+        botoes.className = "acoes";
+        const aprovar = document.createElement("button");
+        aprovar.type = "button";
+        aprovar.className = "btn btn-principal";
+        aprovar.textContent = "Aprovar";
+        aprovar.addEventListener("click", () => atualizar(perfil.id, { aprovado: true, recusado: false }));
+        const recusar = document.createElement("button");
+        recusar.type = "button";
+        recusar.className = "btn-remover";
+        recusar.textContent = "Recusar";
+        recusar.addEventListener("click", () => atualizar(perfil.id, { aprovado: false, recusado: true }));
+        botoes.append(aprovar, recusar);
+        item.append(botoes);
+      }
+      return item;
+    }
+
+    let supabase;
+    async function atualizar(id, mudanca) {
+      mostrar("Salvando…");
+      const { error } = await supabase.from("perfis").update(mudanca).eq("id", id);
+      if (error) return mostrar(`Não foi possível salvar: ${error.message}`, true);
+      await carregarPerfis();
+      mostrar("Cadastro atualizado.");
+    }
+    async function carregarPerfis() {
+      const { data, error } = await supabase.from("perfis")
+        .select("id, tipo, nome, telefone, aprovado, recusado, criado_em")
+        .order("criado_em", { ascending: false });
+      if (error) throw error;
+      const listas = {
+        pendentes: data.filter((perfil) => !perfil.aprovado && !perfil.recusado),
+        aprovados: data.filter((perfil) => perfil.aprovado),
+        recusados: data.filter((perfil) => perfil.recusado)
+      };
+      for (const [chave, perfis] of Object.entries(listas)) {
+        const lista = document.querySelector(`#${chave}`);
+        lista.replaceChildren();
+        if (perfis.length === 0) {
+          const vazio = document.createElement("p");
+          vazio.className = "vazio";
+          vazio.textContent = "Nenhum cadastro nesta lista.";
+          lista.append(vazio);
+        } else {
+          for (const perfil of perfis) lista.append(cartao(perfil, chave === "pendentes"));
+        }
+      }
+    }
+
+    try {
+      supabase = await criarClienteSupabase();
+      if (!supabase) {
+        mostrarConfiguracao(status);
+      } else {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) {
+          mostrar("Acesso negado. Entre com uma conta administradora.", true);
+        } else {
+          const { data: admin, error } = await supabase.rpc("eh_admin");
+          if (error) throw error;
+          if (!admin) {
+            mostrar("Acesso negado. Esta tela é exclusiva do administrador.", true);
+          } else {
+            await carregarPerfis();
+            document.querySelector("#conteudo").hidden = false;
+          }
+        }
+      }
+    } catch (error) {
+      mostrar(`Não foi possível carregar o painel: ${error.message}`, true);
+    }
+    document.querySelector("#sair").addEventListener("click", async () => {
+      if (supabase) {
+        try { await encerrarSessao(supabase); }
+        catch (error) { mostrar(`Não foi possível sair: ${error.message}`, true); }
+      } else location.href = "entrar.html";
+    });
+  </script>
+</body>
+</html>

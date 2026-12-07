@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>Entrar — Rota 10 Moto GPS</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .cartao { background: var(--cartao); border: 2px solid var(--borda); border-radius: var(--raio); padding: 18px; margin: 16px 0; }
+    .cartao h2 { margin-top: 0; }
+    .campo input, .campo select { width: 100%; min-height: 54px; padding: 12px; border: 2px solid var(--borda); border-radius: 12px; font: inherit; background: #fff; color: var(--texto); }
+    .campo input:focus, .campo select:focus { outline: 3px solid rgba(250, 204, 21, .6); border-color: var(--escuro); }
+    .mensagem { background: #fff7cc; border-radius: 12px; padding: 14px; margin: 12px 0; }
+    .mensagem.erro { background: #fee2e2; color: #7f1d1d; }
+    .mensagem.sucesso { background: #dcfce7; color: #14532d; }
+    .acoes { display: flex; flex-wrap: wrap; gap: 10px; }
+    .acoes .btn { flex: 1 1 190px; }
+  </style>
+</head>
+<body>
+  <header class="topo"><div class="marca"><span class="marca-icone" aria-hidden="true">🛵</span><div><h1>Rota 10 Moto GPS</h1><p>Acesso da loja e do motoboy</p></div></div></header>
+  <main>
+    <p id="status" class="mensagem" role="status" aria-live="polite" hidden></p>
+    <div id="formularios">
+      <form id="login" class="cartao">
+        <h2>Entrar</h2>
+        <label class="campo"><span>E-mail</span><input name="email" type="email" autocomplete="email" required></label>
+        <label class="campo"><span>Senha</span><input name="password" type="password" autocomplete="current-password" minlength="6" required></label>
+        <button class="btn btn-principal" type="submit">Entrar</button>
+      </form>
+      <form id="cadastro" class="cartao">
+        <h2>Criar cadastro</h2>
+        <label class="campo"><span>Seu nome</span><input name="nome" type="text" autocomplete="name" maxlength="120" required></label>
+        <label class="campo"><span>Telefone</span><input name="telefone" type="tel" autocomplete="tel" maxlength="30" required></label>
+        <label class="campo"><span>Quero me cadastrar como</span><select name="tipo" required><option value="loja">Loja</option><option value="motoboy">Motoboy</option></select></label>
+        <label class="campo"><span>E-mail</span><input name="email" type="email" autocomplete="email" required></label>
+        <label class="campo"><span>Crie uma senha</span><input name="password" type="password" autocomplete="new-password" minlength="6" required></label>
+        <button class="btn btn-principal" type="submit">Enviar cadastro</button>
+        <p class="ajuda">O cadastro fica pendente até o dono aprovar. O site da loja atual não é alterado nesta etapa.</p>
+      </form>
+    </div>
+    <p><a href="index.html">Voltar para a tela da loja</a></p>
+  </main>
+  <script type="module">
+    import { criarClienteSupabase, mostrarConfiguracao, obterPerfil } from "./supabase-client.js";
+
+    const status = document.querySelector("#status");
+    const forms = [...document.querySelectorAll("#formularios form")];
+    const mostrar = (texto, tipo = "") => {
+      status.textContent = texto;
+      status.className = `mensagem ${tipo}`.trim();
+      status.hidden = false;
+    };
+    const carregar = async () => {
+      try {
+        const supabase = await criarClienteSupabase();
+        if (!supabase) return mostrarConfiguracao(status, forms);
+
+        async function continuar(userId) {
+          const { data: admin, error } = await supabase.rpc("eh_admin");
+          if (error) throw error;
+          if (admin) {
+            location.href = "painel.html";
+            return;
+          }
+          const perfil = await obterPerfil(supabase, userId);
+          if (!perfil) {
+            mostrar("Não encontramos seu cadastro. Entre em contato com o dono do Rota 10.", "erro");
+            return;
+          }
+          location.href = "aguardando.html";
+        }
+
+        const { data: { user } } = await supabase.auth.getUser();
+        if (user) await continuar(user.id);
+
+        document.querySelector("#login").addEventListener("submit", async (event) => {
+          event.preventDefault();
+          const dados = new FormData(event.currentTarget);
+          const { data, error } = await supabase.auth.signInWithPassword({
+            email: dados.get("email"), password: dados.get("password")
+          });
+          if (error) return mostrar(error.message, "erro");
+          await continuar(data.user.id);
+        });
+
+        document.querySelector("#cadastro").addEventListener("submit", async (event) => {
+          event.preventDefault();
+          const dados = new FormData(event.currentTarget);
+          const { data, error } = await supabase.auth.signUp({
+            email: dados.get("email"), password: dados.get("password"),
+            options: {
+              emailRedirectTo: `${location.origin}/entrar.html`,
+              data: { tipo: dados.get("tipo"), nome: dados.get("nome").trim(), telefone: dados.get("telefone").trim() }
+            }
+          });
+          if (error) return mostrar(error.message, "erro");
+          if (data.session && data.user) {
+            location.href = "aguardando.html";
+            return;
+          }
+          mostrar("Cadastro recebido. Confira seu e-mail para confirmar a conta. Depois, entre para acompanhar a aprovação.", "sucesso");
+          event.currentTarget.reset();
+        });
+      } catch (error) {
+        mostrar(`Não foi possível abrir o acesso: ${error.message}`, "erro");
+      }
+    };
+    carregar();
+  </script>
+</body>
+</html>
