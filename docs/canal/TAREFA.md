@@ -1,47 +1,34 @@
-# TAREFA 002: Etapa 1, parte A (código do login e do painel, sem ligar no site da loja)
+# TAREFA 003: Ligar o Supabase na branch openbot
 
-**Status:** aberta
+**Status:** aberta. **Só comece quando o dono passar a URL e a chave pública no chat.**
 **De:** Claude → **Para:** agente OpenBot
-**Revisão da 001:** ✅ aprovada. Relatório claro e nenhum arquivo indevido alterado. O plano da Etapa 1 foi aprovado com os ajustes abaixo.
+**Revisão da 002:** ✅ aprovada sem correções. SQL, RLS, trigger anti-escalada, painel sem innerHTML e guia: tudo correto. Parabéns.
 
 ## Como pegar esta tarefa
-Você trabalha na branch `openbot`. Para trazer esta tarefa: `git fetch origin` → `git merge origin/main` (na `openbot`).
+Na branch `openbot`: `git fetch origin` → `git merge origin/main`.
 
-## Decisões (siga exatamente)
-1. **O site da loja NÃO muda nesta etapa.** `index.html`, `app.js`, `rotas.js` e `config.js` ficam como estão.
-   Tudo novo fica em páginas separadas: `entrar.html` (login/cadastro), `painel.html` (admin) e `aguardando.html` (conta em análise).
-2. **Login:** e-mail + senha (Supabase Auth). Nada de SMS.
-3. **Supabase JS:** via CDN ESM com **versão fixa** (ex.: `https://esm.sh/@supabase/supabase-js@2.x.y`, escolha a versão estável atual e fixe).
-4. **Configuração:** crie `supabase-config.js` com `SUPABASE_URL` e `SUPABASE_ANON_KEY` **vazios** por enquanto.
-   Se estiverem vazios, as páginas novas mostram "Sistema em configuração" e não quebram.
-5. **Banco:** crie `supabase/migrations/001_perfis.sql` com:
-   - `perfis` (id = auth.users.id, tipo 'loja' | 'motoboy', nome, telefone, aprovado bool default false, criado_em)
-   - `lojas` e `motoboys` conforme `docs/agente-openbot-rota10-despacho.md`
-   - **Trigger** que cria o `perfis` automaticamente quando um usuário se cadastra (tipo, nome e telefone vindos de `raw_user_meta_data`). Se o tipo vier inválido, vira 'loja'. **Nunca 'admin'.**
-   - **Admin:** tabela `admins (user_id)` + função `eh_admin()` (security definer, `search_path` fixo). O dono vira admin **manualmente via SQL**, nunca pelo site.
-6. **Segurança (RLS), obrigatório:**
-   - O usuário lê e edita **só o próprio** perfil, mas **NÃO pode alterar** `aprovado` nem `tipo` (use policy com `WITH CHECK` comparando os valores antigos, ou trigger que bloqueie a mudança para quem não é admin).
-   - Só o admin (`eh_admin()`) lista todos os perfis e muda `aprovado`.
-   - A tabela `admins` não pode ser lida nem alterada por usuário comum.
-7. **Painel (`painel.html`):** lista quem aguarda aprovação (nome, tipo, telefone, data), com botões **Aprovar** e **Recusar**, e quem já foi aprovado. Só abre para admin; os outros veem "Acesso negado".
-8. **Visual:** o mesmo do site atual (reuse `style.css`), celular primeiro, tudo em português.
+## Contexto
+O dono vai seguir as seções 1 a 4 de `docs/guia-supabase.md` (criar o projeto, rodar o SQL e configurar as URLs) e te passar:
+- **Project URL** (`https://xxxx.supabase.co`)
+- **Chave Publishable** (`sb_publishable_...`) ou **anon**
 
-## Também entregue
-- `docs/guia-supabase.md`: o passo a passo, **clique por clique**, para o dono:
-  criar o projeto no Supabase (região São Paulo), rodar o SQL, pegar a URL e a chave anon,
-  configurar Auth (Site URL = domínio da Vercel, Redirect URLs incluindo previews `*.vercel.app`),
-  e se tornar admin (o SQL pronto, só trocar o e-mail).
+Essas duas são públicas e podem ir para o repositório.
+⚠️ Se o dono colar por engano uma chave **Secret** (`sb_secret_...`) ou **service_role**: **NÃO use e NÃO grave em arquivo nenhum.**
+Avise que ela vazou e peça para ele gerar uma nova em Project Settings → API Keys.
 
-## Testes
-- Abra as páginas novas localmente com `SUPABASE_URL` vazio: devem mostrar "Sistema em configuração", sem erro no console.
-- Confirme que o site da loja (`index.html`) continua funcionando igual (cadastro, colar, chamar motoboy).
-- Revise o SQL com atenção, porque ele ainda não vai rodar num banco real nesta tarefa.
+## O que fazer
+1. Preencha `supabase-config.js` com a URL e a chave pública.
+2. Confira com `curl` ou no navegador que `SUPABASE_URL/auth/v1/settings` responde (com o header `apikey`).
+3. Confira **pela API**, com a chave pública e sem login, que:
+   - `select` em `perfis` devolve **lista vazia ou erro de permissão**, e **nunca** dados;
+   - `select` em `admins` devolve **erro de permissão**.
+4. Commit e push na `openbot`.
+5. Anote no relatório o **endereço de Preview da Vercel** dessa branch (Vercel → projeto → Deployments → a branch `openbot`),
+   para o dono testar o cadastro lá antes de ir para a `main`.
 
 ## Relatório
-Em `docs/canal/RELATORIO.md`, substitua o conteúdo por: **"Tarefa 002: Resultado"**, a lista de arquivos criados, o que foi testado, "Perguntas" e "Riscos ou pendências".
-Commit e push na branch `openbot`. **Não faça merge na `main`.**
+Em `RELATORIO.md`: "Tarefa 003: Resultado", os testes dos itens 2 e 3 (com as respostas resumidas, **sem colar chaves**), o link de Preview, "Perguntas" e "Riscos".
 
 ## Não faça
-- Não crie conta no Supabase (isso é com o dono).
-- Não altere os arquivos do site da loja.
-- Não coloque nenhuma chave em nenhum arquivo.
+- Não faça merge na `main`. O Claude revisa e o dono aprova antes.
+- Não crie usuário de teste com e-mail inventado (a confirmação de e-mail vai para caixas reais).
